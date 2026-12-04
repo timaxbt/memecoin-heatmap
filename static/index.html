@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Memecoin Heatmap · narrative rotation on Solana</title>
+<meta name="description" content="Which Solana memecoin narratives are getting the flow right now? Price, DEX volume and flow share by narrative over 1h, 6h and 24h, from the CoinGecko onchain API.">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <div class="logo" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+    <div>
+      <h1>MEMECOIN <b>HEATMAP</b></h1>
+      <p class="tag">Narrative rotation across Solana memecoins · 1h / 6h / 24h</p>
+    </div>
+  </div>
+  <div class="top-r">
+    <div class="asof"><span class="dot"></span><span id="asof">loading snapshot…</span></div>
+    <button id="refresh" class="btn ghost" title="Re-read the cached snapshot">Refresh</button>
+    <a class="cg" href="https://www.coingecko.com/en/api" target="_blank" rel="noopener" title="Data by CoinGecko API"><img src="/static/brand/coingecko-api-lockup-dark.svg" alt="CoinGecko API"></a>
+  </div>
+</header>
+
+<main>
+  <section class="controls">
+    <div class="ctl">
+      <label>Liquidity floor</label>
+      <div class="seg" id="floor">
+        <button data-v="0">Any</button><button data-v="1000">$1k</button><button data-v="10000" class="on">$10k</button><button data-v="50000">$50k</button>
+      </div>
+    </div>
+    <div class="ctl">
+      <label>Price metric</label>
+      <div class="seg" id="perf">
+        <button data-v="perf_liq" class="on">Liquidity-weighted</button><button data-v="perf_median">Median token</button>
+      </div>
+    </div>
+    <div class="ctl grow note" id="floor-note">Pools with less than $10k reserve are left out of the price, volume and flow numbers. Their 24h volume still shows in the near-empty column.</div>
+  </section>
+
+  <section class="kpis" id="kpis">
+    <div class="kpi skel"></div><div class="kpi skel"></div><div class="kpi skel"></div><div class="kpi skel"></div><div class="kpi skel"></div>
+  </section>
+
+  <section class="panel" id="heat-panel">
+    <div class="panel-h">
+      <div><h2>Narrative heatmap</h2><p class="sub">Click a narrative to open its top tokens and pools. Click a column to sort.</p></div>
+      <div class="legend"><span class="lg neg"></span>down<span class="lg mid"></span><span class="lg pos"></span>up<span class="lg vol"></span>volume<span class="lg rot"></span>gaining flow</div>
+    </div>
+    <div class="table-wrap"><table id="heat"><thead></thead><tbody><tr><td class="loading" colspan="16"><div class="spinner"></div>Building the snapshot from CoinGecko: about 120 calls, takes ~10s cold…</td></tr></tbody></table></div>
+  </section>
+
+  <section class="grid2">
+    <div class="panel" id="rot-panel">
+      <div class="panel-h"><div><h2>Rotation · last 1h vs 24h</h2><p class="sub">Change in each narrative's share of tracked Solana meme DEX volume, in percentage points.</p></div></div>
+      <div id="rot"></div>
+    </div>
+    <div class="panel" id="empty-panel">
+      <div class="panel-h"><div><h2>Where the 24h volume really sits</h2><p class="sub">Share of each narrative's reported 24h volume that comes from pools with under $1k reserve.</p></div></div>
+      <div id="empty"></div>
+    </div>
+  </section>
+
+  <section class="panel hidden" id="drill">
+    <div class="panel-h">
+      <div><p class="eyebrow" id="d-group"></p><h2 id="d-title"></h2><p class="sub" id="d-sub"></p></div>
+      <button class="btn ghost" id="d-close">Close</button>
+    </div>
+    <div class="dstats" id="d-stats"></div>
+    <div class="chips" id="d-cats"></div>
+    <h3>Top tokens <span class="muted">by 24h DEX volume, pools above the floor</span></h3>
+    <div class="table-wrap"><table id="d-tokens" class="dt"></table></div>
+    <h3>Top pools <span class="muted">by 24h volume</span></h3>
+    <div class="table-wrap"><table id="d-pools" class="dt"></table></div>
+    <h3>Pools left out of the heatmap <span class="muted">reserve under $1k, or a reserve as big as the token's whole FDV</span></h3>
+    <div class="table-wrap"><table id="d-empty" class="dt"></table></div>
+  </section>
+
+  <section class="panel method">
+    <h2>How it works</h2>
+    <ol>
+      <li><b>Narratives</b> are groups of GeckoTerminal onchain categories (for example Dog = <code>dog</code>, <code>doge</code>, <code>inu</code>, <code>kabosu-family</code>). For each category we read the top 40 pools by 24h volume from <code>/onchain/categories/{id}/pools</code>. That endpoint returns every chain, so only <code>solana_</code> pools are kept.</li>
+      <li><b>Windows.</b> <code>/onchain/networks/solana/pools/multi</code> adds 1h, 6h and 24h volume, buys, sells and price change for every pool.</li>
+      <li><b>Quality filter.</b> A pool counts only if its reserve is above the floor you pick and is believable: a $1M+ reserve worth 90% or more of the token's whole FDV (or any reserve above 2x FDV) is left out and listed in the drill-down.</li>
+      <li><b>Tokens.</b> Pools are grouped by base token. A token's price change comes from its deepest pool. Narrative price = liquidity-weighted mean of its tokens' moves, averaged as log returns so one +2,000% micro-cap can't carry a narrative (or the plain median, with the toggle). A token whose pool is younger than the window sits that window out.</li>
+      <li><b>Flow share</b> = narrative volume ÷ volume of all distinct tracked pools in that window. <b>Rotation</b> = 1h share minus 24h share. A pool can sit in two narratives, so shares can add up to more than 100%.</li>
+      <li><b>Context</b> from <code>/coins/categories</code>: all-chain CoinGecko category market cap and 24h change, shown in the drill-down.</li>
+    </ol>
+    <p class="muted">Limits: this is a sample of each category's busiest pools, not every pool on Solana. CoinGecko has no historical narrative series, so 6h and 24h numbers are rolling windows taken from each pool, not stored history. Reported volume in near-empty pools is shown as CoinGecko reports it. Nothing here is financial advice.</p>
+  </section>
+</main>
+
+<footer>
+  <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener" class="credit"><img src="/static/brand/coingecko-api-lockup-dark.svg" alt="CoinGecko API"><span>Data by CoinGecko API</span></a>
+  <span class="muted">Onchain data via GeckoTerminal categories · Built for the Superteam × CoinGecko Long Tail hackathon · Not financial advice</span>
+</footer>
+<script src="/static/app.js"></script>
+</body>
+</html>
