@@ -8,3 +8,4 @@ server.log
 scratch/
 # rendered media (rebuild with scripts/record.py + scripts/make_videos.py)
 media/
+.vercel

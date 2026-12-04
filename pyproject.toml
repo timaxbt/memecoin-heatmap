@@ -4,7 +4,7 @@ version = "0.1.0"
 requires-python = ">=3.12"
 description = "Narrative rotation across Solana memecoins: price, DEX volume and flow share by narrative over 1h, 6h and 24h, from the CoinGecko onchain API."
 dependencies = [
-  "fastapi>=0.115",
+  "fastapi==0.140.13",
   "uvicorn>=0.30",
   "httpx>=0.27",
 ]
